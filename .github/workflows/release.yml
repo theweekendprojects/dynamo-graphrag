@@ -1,34 +1,30 @@
+# Publishes to npm with trusted publishing (OIDC): no npm token is stored anywhere.
+# Trigger: push a tag that matches package.json, e.g. `npm version patch && git push --follow-tags`.
+# npm side: package Settings -> Trusted publishing -> GitHub Actions, workflow `release.yml`, allow `npm publish`.
 name: Release & Publish
-
 on:
   push:
     tags:
       - 'v*'
-
 permissions:
   contents: write
-
+  id-token: write
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
+      # Node 24 bundles npm 11 (trusted publishing needs npm >= 11.5.1).
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org
-
+      - name: Tag must match package.json version
+        run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
       - run: npm ci
-
       - run: npm run build
-
       - run: npm test
-
       - run: npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
